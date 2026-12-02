@@ -551,14 +551,27 @@ partial class ExifImplementation : IExif
         }
 
         // GPS data
-        if (exifData.Latitude.HasValue && exifData.Longitude.HasValue)
+        if (exifData is { Latitude: not null, Longitude: not null })
         {
             exifInterface.SetLatLong(exifData.Latitude.Value, exifData.Longitude.Value);
+        }
+        else
+        {
+            // Explicitly clear any pre-existing GPS attributes on disk.
+            // ExifInterface only overwrites attributes it's told to set, so simply
+            // skipping SetLatLong leaves stale GPS data (including timestamp,
+            // processing method, etc.) in the file untouched.
+            ClearAllGpsAttributes(exifInterface);
         }
 
         if (exifData.Altitude.HasValue)
         {
             exifInterface.SetAltitude(exifData.Altitude.Value);
+        }
+        else
+        {
+            exifInterface.SetAttribute(ExifInterface.TagGpsAltitude, null);
+            exifInterface.SetAttribute(ExifInterface.TagGpsAltitudeRef, null);
         }
 
         // Write custom tags from AllTags dictionary
@@ -568,6 +581,50 @@ partial class ExifImplementation : IExif
             {
                 exifInterface.SetAttribute(tag.Key, tag.Value.ToString());
             }
+        }
+    }
+
+    private static void ClearAllGpsAttributes(ExifInterface exifInterface)
+    {
+        var gpsTags = new[]
+        {
+            ExifInterface.TagGpsAltitude,
+            ExifInterface.TagGpsAltitudeRef,
+            ExifInterface.TagGpsAreaInformation,
+            ExifInterface.TagGpsDatestamp,
+            ExifInterface.TagGpsDestBearing,
+            ExifInterface.TagGpsDestBearingRef,
+            ExifInterface.TagGpsDestDistance,
+            ExifInterface.TagGpsDestDistanceRef,
+            ExifInterface.TagGpsDestLatitude,
+            ExifInterface.TagGpsDestLatitudeRef,
+            ExifInterface.TagGpsDestLongitude,
+            ExifInterface.TagGpsDestLongitudeRef,
+            ExifInterface.TagGpsDifferential,
+            ExifInterface.TagGpsDop,
+            ExifInterface.TagGpsHPositioningError,
+            ExifInterface.TagGpsImgDirection,
+            ExifInterface.TagGpsImgDirectionRef,
+            ExifInterface.TagGpsLatitude,
+            ExifInterface.TagGpsLatitudeRef,
+            ExifInterface.TagGpsLongitude,
+            ExifInterface.TagGpsLongitudeRef,
+            ExifInterface.TagGpsMapDatum,
+            ExifInterface.TagGpsMeasureMode,
+            ExifInterface.TagGpsProcessingMethod,
+            ExifInterface.TagGpsSatellites,
+            ExifInterface.TagGpsSpeed,
+            ExifInterface.TagGpsSpeedRef,
+            ExifInterface.TagGpsStatus,
+            ExifInterface.TagGpsTimestamp,
+            ExifInterface.TagGpsTrack,
+            ExifInterface.TagGpsTrackRef,
+            ExifInterface.TagGpsVersionId
+        };
+
+        foreach (var tag in gpsTags)
+        {
+            exifInterface.SetAttribute(tag, null);
         }
     }
 
