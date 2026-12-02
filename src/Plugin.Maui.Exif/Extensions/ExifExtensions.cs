@@ -207,16 +207,28 @@ public static class ExifExtensions
     }
 
     /// <summary>
-    /// Removes GPS coordinates from the EXIF data.
+    /// Removes all GPS data from the EXIF data.
     /// </summary>
     /// <param name="exifData">The original EXIF data.</param>
-    /// <returns>A new ExifData instance without GPS coordinates.</returns>
+    /// <returns>A new ExifData instance without GPS data.</returns>
     public static ExifData WithoutGpsCoordinates(this ExifData exifData)
     {
         var newExifData = CloneExifData(exifData);
         newExifData.Latitude = null;
         newExifData.Longitude = null;
         newExifData.Altitude = null;
+
+        // Remove all GPS-related entries from AllTags so stale raw tag values
+        // aren't re-written to the file or shown in the UI as still present.
+        var gpsKeys = newExifData.AllTags.Keys
+            .Where(k => k.Contains("GPS", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        foreach (var key in gpsKeys)
+        {
+            newExifData.AllTags.Remove(key);
+        }
+
         return newExifData;
     }
 
